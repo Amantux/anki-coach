@@ -1,0 +1,37 @@
+name: Anki Study Coach
+version: "0.2.0"
+slug: anki_coach
+description: Your Anki deck for Mandarin (HSK 1 to 3) in Home Assistant - what is due, nudges on your phone, and tools for Assist and Claude.
+url: https://github.com/Amantux/anki-coach
+# Built by GitHub Actions: nothing is built on your device.
+image: ghcr.io/amantux/anki-coach-{arch}
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: services
+boot: auto
+# Time for Anki to save and close the deck.
+timeout: 30
+# Anki stops for a moment, so that a backup never holds half a change of the deck.
+backup: cold
+# Anki's own screen, for signing in to AnkiWeb. Only administrators see it.
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:cards
+panel_title: Anki
+# Home Assistant sets up these two by itself: ours, and its own MCP integration for Assist.
+discovery:
+  - anki_coach
+  - mcp
+ports:
+  8790/tcp: null
+ports_description:
+  8790/tcp: MCP server for programs outside Home Assistant, like Claude Code. Set mcp_token first. Not needed for Home Assistant.
+options:
+  hsk_list: auto
+schema:
+  # Which HSK lists to follow. "auto" takes the one that fits your deck best.
+  hsk_list: list(auto|old|new|newest)
+  # Only to connect a program of your own. Empty: a random one is made and Home Assistant gets it.
+  mcp_token: password?

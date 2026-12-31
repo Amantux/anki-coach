@@ -1,0 +1,5 @@
+*
+!anki/*
+!server/**
+!addon/start.py
+**/__pycache__

@@ -33,6 +33,17 @@
           "url": "Address",
           "token": "Token"
         }
+      },
+      "hassio_confirm": {
+        "title": "Use the Anki add-on",
+        "description": "The add-on is running and is connected by itself. When cards are waiting, you get a nudge at the times you choose. For Assist, also add the discovered Model Context Protocol card.",
+        "data": {
+          "phones": "Phones to nudge",
+          "later": "“Later” asks again after"
+        },
+        "data_description": {
+          "phones": "Phones with the Home Assistant app."
+        }
       }
     },
     "error": {
@@ -43,7 +54,8 @@
     "abort": {
       "single_instance_allowed": "The Anki Study Coach is already set up.",
       "reauth_successful": "Connected again.",
-      "reconfigure_successful": "Saved."
+      "reconfigure_successful": "Saved.",
+      "already_configured": "The Anki Study Coach already uses this add-on."
     }
   },
   "options": {

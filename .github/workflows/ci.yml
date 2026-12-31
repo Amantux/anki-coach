@@ -1,0 +1,71 @@
+name: CI
+on:
+  push: {branches: [main]}
+  pull_request:
+  schedule:
+    - cron: "41 5 * * 3"     # Home Assistant tightens its rules over time
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with: {python-version: "3.12"}
+      - run: pip install mcp==2.4.1 httpx==0.28.1 uvicorn websockets tzdata pytest
+      - run: python -m pytest -q tests
+
+  hassfest:
+    name: Hassfest
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: home-assistant/actions/hassfest@a7c616ce81ccda50150bf1595786c71b1883fabb # master @ 2026-07-30
+
+  # Builds the add-on on both kinds of processor and runs it as Home Assistant would.
+  addon:
+    name: Add-on (${{ matrix.arch }})
+    needs: [test, hassfest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, os: ubuntu-24.04}
+          - {arch: aarch64, os: ubuntu-24.04-arm}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          version=$(sed -n 's/^version: "\(.*\)"/\1/p' addon/config.yaml)
+          image="ghcr.io/amantux/anki-coach-$ARCH:$version"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build --target addon -t "$image" \
+            --label "io.hass.version=$version" --label io.hass.type=addon --label "io.hass.arch=$ARCH" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" .
+      - name: Run it
+        run: python3 tests/try_addon.py "$IMAGE"
+      # A version is published once: raise it in addon/config.yaml and manifest.json to publish again.
+      - name: Publish
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+            echo "$IMAGE is published already"
+          else
+            docker push "$IMAGE"
+          fi

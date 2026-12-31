@@ -1,0 +1,9 @@
+configuration:
+  hsk_list:
+    name: HSK word lists
+    description: "old: HSK 2.0. new: 2021. newest: 2025. auto: the one that fits your deck best."
+  mcp_token:
+    name: Token for your own programs
+    description: Only needed to connect something outside Home Assistant, like Claude Code. 20 characters or more.
+network:
+  8790/tcp: MCP server for programs outside Home Assistant
