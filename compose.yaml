@@ -1,0 +1,20 @@
+name: hsk-mcp
+services:
+  anki:
+    build: anki
+    container_name: hsk-anki
+    env_file: .env
+    volumes: ["anki:/data"]
+    shm_size: 512m
+    ports: ["127.0.0.1:6085:6080"]     # Anki's screen, for the AnkiWeb sign-in
+    restart: unless-stopped
+  mcp:
+    build: server
+    container_name: hsk-mcp
+    env_file: .env
+    environment: {ANKI_URL: "http://anki:8765"}
+    ports: ["${MCP_BIND:-127.0.0.1}:${MCP_PORT:-8790}:8790"]
+    depends_on: [anki]
+    restart: unless-stopped
+volumes:
+  anki:
