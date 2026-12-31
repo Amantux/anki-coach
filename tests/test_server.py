@@ -83,6 +83,10 @@ def test_missing_words_are_not_in_the_deck_and_in_order(anki):
     assert [w["level"] for w in r["next"]] == sorted(w["level"] for w in r["next"])
 
 
+def test_the_webhook_address_is_not_logged():
+    assert not server.logging.getLogger("httpx").isEnabledFor(server.logging.INFO)
+
+
 @pytest.mark.parametrize("version", hsk.VERSIONS)
 def test_the_list_is_found_from_the_deck(version):
     assert hsk.pick_version(set(hsk.LISTS[version])) == version

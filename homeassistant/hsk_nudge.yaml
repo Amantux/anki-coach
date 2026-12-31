@@ -1,0 +1,120 @@
+blueprint:
+  name: HSK study nudge
+  description: >
+    Shows nudges from the HSK coach on your phone, with buttons to open Anki, see the answer to
+    the question, or be asked again later. The nudge goes away once your cards are done.
+  domain: automation
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    phone:
+      name: Phone
+      description: A phone with the Home Assistant app.
+      selector:
+        device:
+          filter:
+            integration: mobile_app
+    phone_kind:
+      name: Kind of phone
+      default: android
+      selector:
+        select:
+          options:
+            - label: Android (AnkiDroid)
+              value: android
+            - label: iPhone (AnkiMobile)
+              value: iphone
+    webhook:
+      name: Webhook ID
+      description: >
+        A long random text. Whoever knows it can send you nudges, so make up your own. It is the
+        last part of HA_WEBHOOK_URL.
+      selector:
+        text:
+    later:
+      name: Later means
+      default: 60
+      selector:
+        number:
+          min: 10
+          max: 240
+          step: 10
+          unit_of_measurement: minutes
+
+# A new message ends the wait of the one before, also a snooze.
+mode: restart
+
+triggers:
+  - trigger: webhook
+    webhook_id: !input webhook
+    allowed_methods: [POST]
+    local_only: true
+
+variables:
+  phone_kind: !input phone_kind
+  later: !input later
+  kind: "{{ trigger.json.kind | default('') }}"
+  title: "{{ trigger.json.title | default('') | string }}"
+  text: "{{ trigger.json.message | default('') | string }}"
+  answer: "{{ trigger.json.answer | default('') | string }}"
+  word: "{{ trigger.json.word | default('') | string }}"
+  open_anki: "{{ 'anki://x-callback-url/sync' if phone_kind == 'iphone' else 'app://com.ichi2.anki' }}"
+
+actions:
+  - if: "{{ kind == 'done' }}"
+    then:
+      - device_id: !input phone
+        domain: mobile_app
+        type: notify
+        message: clear_notification
+        data:
+          tag: hsk
+      - stop: The cards are done
+  - condition: template
+    value_template: "{{ kind == 'nudge' }}"
+  - repeat:
+      # "Later" shows it again, at most 3 times.
+      while: "{{ repeat.index == 1 or (repeat.index <= 4 and wait.trigger is not none and wait.trigger.event.data.action == 'HSK_LATER') }}"
+      sequence:
+        - if: "{{ repeat.index > 1 }}"
+          then:
+            - delay:
+                minutes: "{{ later | int }}"
+        - device_id: !input phone
+          domain: mobile_app
+          type: notify
+          title: "{{ title }}"
+          message: "{{ text }}"
+          data:
+            tag: hsk
+            channel: HSK
+            url: "{{ open_anki }}"
+            clickAction: "{{ open_anki }}"
+            actions: >-
+              {% set open = [{'action': 'URI', 'title': 'Study now', 'uri': open_anki}] %}
+              {% set show = [{'action': 'HSK_ANSWER', 'title': 'Show answer'}] if answer else [] %}
+              {{ open + show + [{'action': 'HSK_LATER', 'title': 'Later'}] }}
+        - wait_for_trigger:
+            - trigger: event
+              event_type: mobile_app_notification_action
+              event_data:
+                action: HSK_LATER
+            - trigger: event
+              event_type: mobile_app_notification_action
+              event_data:
+                action: HSK_ANSWER
+          timeout:
+            hours: 6
+        - if: "{{ wait.trigger is not none and wait.trigger.event.data.action == 'HSK_ANSWER' }}"
+          then:
+            - device_id: !input phone
+              domain: mobile_app
+              type: notify
+              title: "{{ word }}"
+              message: "{{ answer }}"
+              data:
+                tag: hsk
+                channel: HSK
+                url: "{{ open_anki }}"
+                clickAction: "{{ open_anki }}"
+                actions: "{{ [{'action': 'URI', 'title': 'Study now', 'uri': open_anki}] }}"

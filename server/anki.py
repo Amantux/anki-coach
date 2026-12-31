@@ -5,7 +5,8 @@ import time
 import httpx
 
 READS = frozenset({"version", "sync", "deckNamesAndIds", "getDeckStats", "findCards", "findNotes",
-                   "cardsInfo", "notesInfo", "getReviewsOfCards"})
+                   "cardsInfo", "notesInfo", "getReviewsOfCards", "getNumCardsReviewedToday",
+                   "getNumCardsReviewedByDay"})
 SYNC_EVERY = 300
 
 
