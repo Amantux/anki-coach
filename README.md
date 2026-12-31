@@ -24,12 +24,12 @@ choose **Download**. Never choose Upload there: it would replace what is on Anki
 
 Claude Code on this machine:
 
-    claude mcp add --scope user --transport http hsk http://127.0.0.1:8790/mcp \
+    claude mcp add --scope user --transport http hsk http://127.0.0.1:8797/mcp \
       --header "Authorization: Bearer $(grep ^MCP_TOKEN= .env | cut -d= -f2)"
 
 Home Assistant: set `MCP_BIND` in `.env` to this server's address in your home network, run
 `docker compose up -d`, then add the integration **Model Context Protocol** with the address
-`http://<server>:8790/<MCP_TOKEN>/mcp`. Plain HTTP: keep it inside the home network.
+`http://<server>:8797/<MCP_TOKEN>/mcp`. Plain HTTP: keep it inside the home network.
 
 ## Test
 

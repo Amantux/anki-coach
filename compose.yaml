@@ -13,7 +13,7 @@ services:
     container_name: hsk-mcp
     env_file: .env
     environment: {ANKI_URL: "http://anki:8765"}
-    ports: ["${MCP_BIND:-127.0.0.1}:${MCP_PORT:-8790}:8790"]
+    ports: ["${MCP_BIND:-127.0.0.1}:${MCP_PORT:-8797}:8790"]
     depends_on: [anki]
     restart: unless-stopped
 volumes:
