@@ -1,4 +1,6 @@
-# HSK deck MCP server
+# Anki Study Coach
+
+An MCP server and a Home Assistant integration for your Mandarin deck.
 
 Lets Claude or Home Assistant read your Anki deck for HSK 1 to 3: progress per level, missing
 words, weak words, lesson material, search, and likely mistakes. A coach nudges you on your phone
@@ -10,6 +12,7 @@ when cards are waiting. **Your deck is only read.** Editing, and quizzes that co
 
 ## Start
 
+    git clone https://github.com/Amantux/anki-coach && cd anki-coach
     python3 setup.py            # once: writes .env with fresh secrets; then set TZ in it
     docker compose up -d --build
 
@@ -34,7 +37,9 @@ nudges your phone, and gives the tools to Assist. Tested with Home Assistant 202
 
 1. In `.env`: `MCP_BIND=` the address of this machine in your network, and `TZ=` your time zone (Anki
    uses it to know when your day starts). Then `docker compose up -d`.
-2. Copy `custom_components/anki_coach` to `config/custom_components/` in Home Assistant and restart it.
+2. In HACS: ⋮ > Custom repositories, add `https://github.com/Amantux/anki-coach` as an *Integration*,
+   download *Anki Study Coach*, and restart Home Assistant. Without HACS: copy
+   `custom_components/anki_coach` to `config/custom_components/`.
 3. Settings > Devices & services > Add integration > *Anki Study Coach*. Give the address
    (`http://<this machine>:8797`) and the token (`MCP_TOKEN` in `.env`), and choose your phones.
 4. For Assist: choose *hsk-deck* in the settings of your conversation agent.
@@ -55,5 +60,4 @@ removes that MCP entry.
     python -m pytest tests/test_server.py tests/test_coach.py      # needs pytest, httpx, mcp, uvicorn; not the anki package
 
 `tests/seed.py` fills an empty test Anki with a made-up deck, and `tests/try_mcp.py` asks a running
-server everything. Word lists: drkameleon/complete-hsk-vocabulary (MIT; definitions from
-CC-CEDICT), commit ca50123.
+server everything. Word lists: see `server/data/NOTICE.md`.
