@@ -1,12 +1,13 @@
 # Three images: "anki" and "server" for compose.yaml, and "addon" with both for Home Assistant.
 FROM python:3.12-slim-trixie AS anki
 # Anki Desktop on a virtual screen, with AnkiConnect. The screen is reachable over noVNC
-# for the one-time AnkiWeb sign-in.
+# for the one-time AnkiWeb sign-in. The last line of packages is what Qt needs on aarch64.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       git ca-certificates xvfb openbox x11vnc novnc websockify tini fonts-noto-cjk locales \
       libgl1 libegl1 libglib2.0-0t64 libdbus-1-3 libnss3 libasound2t64 libxkbcommon-x11-0 libxcomposite1 \
       libxdamage1 libxrandr2 libxtst6 libxkbfile1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
       libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxi6 \
+      libminizip1t64 libopus0 libsnappy1v5 libwebpmux3 \
     && sed -i 's/# en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen && locale-gen
 RUN pip install --no-cache-dir "aqt[qt6]==26.11" "anki==26.11"
 RUN git clone -q https://github.com/FooSoft/anki-connect /opt/ac \
