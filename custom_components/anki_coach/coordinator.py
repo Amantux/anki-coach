@@ -14,7 +14,7 @@ from homeassistant.helpers.network import NoURLAvailableError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import CannotConnect, Refused, Server, WrongToken
-from .const import DOMAIN
+from .const import CONF_ADDON, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 # Each look also syncs with AnkiWeb, so not more often.
@@ -28,13 +28,18 @@ class Coordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def tell(self) -> dict[str, Any] | None:
         """Tell the server where nudges go."""
+        config = self.hass.config
+        if CONF_ADDON in self.config_entry.data and config.api and not config.api.use_ssl:
+            # Between add-ons and Home Assistant this name always works, a .local one may not.
+            path = webhook.async_generate_path(self.config_entry.data[CONF_WEBHOOK_ID])
+            return await self.server.connect(f"http://homeassistant:{config.api.port}{path}", config.time_zone)
         try:
             address = webhook.async_generate_url(self.hass, self.config_entry.data[CONF_WEBHOOK_ID],
                                                  allow_external=False, prefer_external=False)
         except NoURLAvailableError:
             _LOGGER.warning("Nudges cannot arrive: set the local network address in Settings > System > Network")
             return None
-        return await self.server.connect(address, self.hass.config.time_zone)
+        return await self.server.connect(address, config.time_zone)
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:

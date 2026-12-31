@@ -1,5 +1,6 @@
 """Names used in more than one place."""
 DOMAIN = "anki_coach"
+CONF_ADDON = "addon"
 CONF_ASSIST = "assist"
 CONF_LATER = "later"
 CONF_PHONES = "phones"
