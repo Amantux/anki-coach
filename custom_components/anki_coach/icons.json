@@ -1,0 +1,19 @@
+{
+  "entity": {
+    "binary_sensor": {"waiting": {"default": "mdi:cards-outline"}},
+    "button": {"nudge_now": {"default": "mdi:bell-ring-outline"}},
+    "event": {"nudge": {"default": "mdi:bell-outline"}},
+    "sensor": {
+      "due": {"default": "mdi:cards"}, "new": {"default": "mdi:card-plus-outline"},
+      "done_today": {"default": "mdi:check-circle-outline"}, "minutes_left": {"default": "mdi:timer-outline"},
+      "streak": {"default": "mdi:fire"}, "word": {"default": "mdi:ideogram-cjk"},
+      "hsk_1": {"default": "mdi:school-outline"}, "hsk_2": {"default": "mdi:school-outline"},
+      "hsk_3": {"default": "mdi:school-outline"}
+    },
+    "switch": {"nudges": {"default": "mdi:bell-cog-outline"}}
+  },
+  "services": {
+    "lesson": {"service": "mdi:book-open-variant"}, "weak_words": {"service": "mdi:head-question-outline"},
+    "missing_words": {"service": "mdi:playlist-plus"}, "find_cards": {"service": "mdi:card-search-outline"}
+  }
+}

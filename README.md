@@ -27,23 +27,28 @@ Claude Code on this machine:
     claude mcp add --scope user --transport http hsk http://127.0.0.1:8797/mcp \
       --header "Authorization: Bearer $(grep ^MCP_TOKEN= .env | cut -d= -f2)"
 
-Home Assistant: set `MCP_BIND` in `.env` to this server's address in your home network, run
-`docker compose up -d`, then add the integration **Model Context Protocol** with the address
-`http://<server>:8797/<MCP_TOKEN>/mcp`. Plain HTTP: keep it inside the home network.
+## Home Assistant
 
-## Nudges on your phone
+The *Anki Study Coach* integration shows your deck (cards due, streak, HSK progress, word of the day),
+nudges your phone, and gives the tools to Assist. Tested with Home Assistant 2026.12.
 
-Home Assistant only receives them, so it needs no access to this server.
-
-1. Copy `homeassistant/hsk_nudge.yaml` to `config/blueprints/automation/hsk/` in Home Assistant, then
-   Developer tools > YAML > reload automations.
-2. Settings > Automations > Blueprints > *HSK study nudge*: choose your phone and make up a long
-   random webhook ID (`python3 -c "import secrets; print(secrets.token_urlsafe(24))"`).
-3. In `.env`: `TZ=` your time zone, and `HA_WEBHOOK_URL=http://<home assistant>:8123/api/webhook/<webhook ID>`.
-4. `docker compose up -d`, then ask Claude to "nudge me now".
+1. In `.env`: `MCP_BIND=` the address of this machine in your network, and `TZ=` your time zone (Anki
+   uses it to know when your day starts). Then `docker compose up -d`.
+2. Copy `custom_components/anki_coach` to `config/custom_components/` in Home Assistant and restart it.
+3. Settings > Devices & services > Add integration > *Anki Study Coach*. Give the address
+   (`http://<this machine>:8797`) and the token (`MCP_TOKEN` in `.env`), and choose your phones.
+4. For Assist: choose *hsk-deck* in the settings of your conversation agent.
 
 It nudges at 12:30 and 19:30, only when cards are waiting, and takes the nudge back once they are done.
-Just say "remind me at 8 instead" or "no nudges this weekend".
+Say "remind me at 8 instead" or "no nudges this weekend" to change that.
+
+For automations: the event *Nudge*, the switch *Nudges*, the button *Nudge me now*, and the actions
+`anki_coach.lesson`, `weak_words`, `missing_words` and `find_cards`, which give data back.
+
+Good to know: Home Assistant's own MCP integration only takes an address, so for Assist the token is part
+of it, and it can show up in Home Assistant's log when the server fails. If it gets out, put a new
+`MCP_TOKEN` in `.env`, restart, and use *Reconfigure*; Assist follows. Removing the integration also
+removes that MCP entry.
 
 ## Test
 

@@ -1,0 +1,169 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to your Anki server",
+        "description": "The address and the token of the Anki MCP server. The token is MCP_TOKEN in its .env file.",
+        "data": {
+          "url": "Address",
+          "token": "Token"
+        },
+        "data_description": {
+          "url": "For example http://192.168.1.20:8797",
+          "token": "Whoever has it can read your deck."
+        }
+      },
+      "phones": {
+        "title": "Nudges",
+        "description": "When cards are waiting, you get a nudge at the times you choose. You can change these times later by asking the coach.",
+        "data": {
+          "phones": "Phones to nudge",
+          "later": "“Later” asks again after",
+          "assist": "Let Assist use the deck"
+        },
+        "data_description": {
+          "phones": "Phones with the Home Assistant app.",
+          "assist": "Adds the server to Home Assistant's own Model Context Protocol integration. Then choose it in the settings of your conversation agent."
+        }
+      },
+      "reconfigure": {
+        "title": "Connect again",
+        "description": "The address and the token of the Anki MCP server.",
+        "data": {
+          "url": "Address",
+          "token": "Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "This is not a web address. Example: http://192.168.1.20:8797",
+      "invalid_auth": "The server does not accept this token.",
+      "cannot_connect": "The server does not answer at this address."
+    },
+    "abort": {
+      "single_instance_allowed": "The Anki Study Coach is already set up.",
+      "reauth_successful": "Connected again.",
+      "reconfigure_successful": "Saved."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nudges",
+        "data": {
+          "phones": "Phones to nudge",
+          "later": "“Later” asks again after"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "waiting": {
+        "name": "Cards waiting"
+      }
+    },
+    "button": {
+      "nudge_now": {
+        "name": "Nudge me now"
+      }
+    },
+    "event": {
+      "nudge": {
+        "name": "Nudge"
+      }
+    },
+    "sensor": {
+      "due": {
+        "name": "Due"
+      },
+      "new": {
+        "name": "New"
+      },
+      "done_today": {
+        "name": "Done today"
+      },
+      "minutes_left": {
+        "name": "Time left"
+      },
+      "streak": {
+        "name": "Streak"
+      },
+      "word": {
+        "name": "Word of the day"
+      },
+      "hsk_1": {
+        "name": "HSK 1 known"
+      },
+      "hsk_2": {
+        "name": "HSK 2 known"
+      },
+      "hsk_3": {
+        "name": "HSK 3 known"
+      }
+    },
+    "switch": {
+      "nudges": {
+        "name": "Nudges"
+      }
+    }
+  },
+  "services": {
+    "lesson": {
+      "name": "Get lesson material",
+      "description": "Words due today, weak words, new words and all known words.",
+      "fields": {
+        "new_words": {
+          "name": "New words",
+          "description": "How many new words."
+        },
+        "deck": {
+          "name": "Deck",
+          "description": "Only this deck."
+        }
+      }
+    },
+    "weak_words": {
+      "name": "Get weak words",
+      "description": "The words you forget most often.",
+      "fields": {
+        "limit": {
+          "name": "Limit",
+          "description": "How many words at most."
+        },
+        "days": {
+          "name": "Days",
+          "description": "What counts as lately."
+        }
+      }
+    },
+    "missing_words": {
+      "name": "Get missing words",
+      "description": "HSK words that have no card yet.",
+      "fields": {
+        "level": {
+          "name": "Level",
+          "description": "Only this HSK level."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "How many words at most."
+        }
+      }
+    },
+    "find_cards": {
+      "name": "Find cards",
+      "description": "Cards with this Chinese word, pinyin or meaning.",
+      "fields": {
+        "text": {
+          "name": "Text",
+          "description": "What to look for."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "How many cards at most."
+        }
+      }
+    }
+  }
+}

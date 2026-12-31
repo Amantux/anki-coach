@@ -17,24 +17,30 @@ import httpx
 
 from anki import AnkiError
 
-START = {"on": True, "times": ["12:30", "19:30"], "quiet_until": "", "sent": "", "waiting": ""}
+START = {"on": True, "times": ["12:30", "19:30"], "quiet_until": "", "sent": "", "waiting": "",
+         "later": "", "hook": "", "zone": ""}     # the last two come from the Home Assistant integration
 SECONDS_A_CARD = 8
 LOOK_AGAIN = 600        # after a nudge: how often to see whether the cards are done
 LATE = 1800             # a nudge missed by more (the server was off) is dropped
+RETRY = 60              # until then: how often a failed one is tried again
+MINUTE = "%Y-%m-%d %H:%M"
 
 
 class Coach:
     def __init__(self, anki, lock, path=None, now=None):
         self.anki, self.lock = anki, lock
+        self.saving = threading.Lock()      # its own: nudge_now holds the other one when it saves
         self.path = pathlib.Path(path or os.environ.get("STATE_DIR", "/state")) / "coach.json"
-        self.hook = os.environ.get("HA_WEBHOOK_URL", "")
-        name = os.environ.get("TZ", "")
-        try:
-            self.zone = ZoneInfo(name) if name else None
-        except (ZoneInfoNotFoundError, ValueError):
-            raise SystemExit(f"TZ is not a time zone: {name!r}. Example: Europe/Paris") from None
+        s = self.state()
+        self.hook = s["hook"]
+        self.zone = None
+        if name := s["zone"] or os.environ.get("TZ", ""):
+            try:
+                self.zone = ZoneInfo(name)
+            except (ZoneInfoNotFoundError, ValueError):
+                raise SystemExit(f"TZ is not a time zone: {name!r}. Example: Europe/Paris") from None
         self.now = now or (lambda: dt.datetime.now(self.zone))
-        self.looked = 0.0
+        self.looked = self.retry = 0.0
 
     # --- settings ---
     def state(self):
@@ -44,17 +50,32 @@ class Coach:
             return dict(START)
 
     def keep(self, **changes):
-        state = {**self.state(), **changes}
-        part = self.path.with_suffix(".part")
-        part.write_text(json.dumps(state))
-        part.replace(self.path)
+        with self.saving:
+            state = {**self.state(), **changes}
+            part = self.path.with_suffix(".part")
+            part.touch(mode=0o600)      # it holds the webhook address
+            part.write_text(json.dumps(state))
+            part.replace(self.path)
         return state
+
+    def connect(self, webhook_url, time_zone):
+        """Home Assistant says where nudges go. An empty address ends them."""
+        try:
+            zone = ZoneInfo(time_zone)
+            good = not webhook_url or httpx.URL(webhook_url).scheme in ("http", "https")
+        except (ZoneInfoNotFoundError, ValueError, TypeError, httpx.InvalidURL):
+            good = False
+        if not good:
+            raise AnkiError("That is not a web address and a time zone.")
+        self.keep(hook=webhook_url, zone=time_zone)
+        self.hook, self.zone = webhook_url, zone
+        return self.view()
 
     def problem(self):
         if not self.zone:
-            return "Nudges are off: TZ (your time zone) is not set in .env."
+            return "Nudges are off: add the Anki study coach integration in Home Assistant."
         if not self.hook:
-            return "Nudges are off: HA_WEBHOOK_URL is not set in .env."
+            return "Nudges are off: add the Anki study coach integration in Home Assistant."
         return ""
 
     def view(self):
@@ -74,6 +95,8 @@ class Coach:
             if not 0 <= quiet_days <= 60:
                 raise AnkiError("Quiet days are 0 (nudge again) to 60.")
             new["quiet_until"] = str(self.now().date() + dt.timedelta(quiet_days)) if quiet_days else ""
+        if on is False or quiet_days:
+            new["later"] = ""
         self.keep(**new)
         return self.view()
 
@@ -89,15 +112,24 @@ class Coach:
         done = a.call("getNumCardsReviewedToday")
         return {"due": due, "new": new, "done_today": done, "minutes_left": -(-(due + new) * SECONDS_A_CARD // 60),
                 "streak_days": streak(a.call("getNumCardsReviewedByDay"),
-                                      (self.now() - dt.timedelta(hours=4)).date())}     # Anki's day starts at 4
+                                      (self.now() - dt.timedelta(hours=4)).date()),     # Anki's day starts at 4
+                "word": self.word()}
+
+    def word(self):
+        """A weak word to think about, another one each day."""
+        weak = D.weak_words(self.anki, days=30, limit=10)["words"]
+        if not weak:
+            return None
+        w = weak[self.now().toordinal() % len(weak)]
+        pinyin, meaning = said(w)
+        return {"word": w["word"], "pinyin": pinyin, "meaning": meaning}
 
     def message(self, last):
         """What to say now, or None when there is nothing to do."""
         t = self.today()
         if not t["due"] and (t["done_today"] or not t["new"]):
             return None
-        weak = D.weak_words(self.anki, days=30, limit=10)["words"]
-        word = weak[self.now().toordinal() % len(weak)] if weak else None
+        word = t["word"]
         parts = [f"{t['due']} card{'s' * (t['due'] != 1)} to review"] if t["due"] else []
         what = " and ".join(parts + ([f"{t['new']} new"] if t["new"] else []))
         if last and t["streak_days"] > 1 and not t["done_today"]:
@@ -109,19 +141,20 @@ class Coach:
         text = f"{what}, about {max(1, t['minutes_left'])} min."
         out = {"kind": "nudge", "title": title, "message": text, "word": "", "answer": ""}
         if word:
-            pinyin, meaning = said(word)
             out.update(message=f"{text} Do you still know {word['word']}?", word=word["word"],
-                       answer=": ".join(filter(None, (pinyin, meaning))))
+                       answer=": ".join(filter(None, (word["pinyin"], word["meaning"]))))
         return out
 
     # --- sending ---
     def send(self, body):
+        """The number of phones it goes to. Home Assistant also answers 200 when nobody listens."""
         try:
-            r = httpx.post(self.hook, json=body, timeout=15)
-            r.raise_for_status()
-        except (httpx.HTTPError, httpx.InvalidURL):
+            answer = httpx.post(self.hook, json=body, timeout=15).raise_for_status().json()
+            return int(answer["phones"])
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError, KeyError, TypeError):
             # Never the error's own text: it holds the address, which is the secret.
-            raise AnkiError("Home Assistant did not take the message. Check HA_WEBHOOK_URL.") from None
+            raise AnkiError("Home Assistant did not take the nudge. Is it running, with the "
+                            "Anki Study Coach loaded?") from None
 
     def nudge_now(self):
         if p := self.problem():
@@ -130,40 +163,57 @@ class Coach:
         body = self.message(last=False)
         if not body:
             return {"sent": False, "why": "Nothing is waiting: all done for today."}
-        self.send(body)
-        self.keep(waiting=str(self.now().date()))
-        return {"sent": True, **body}
+        phones = self.send(body)
+        self.keep(waiting=str(self.now().date()), later="")
+        out = {"sent": True, "phones": phones, **body}
+        return out if phones else {**out, "note": "No phone is chosen in the Anki Study Coach options."}
+
+    def nudge_later(self, minutes):
+        if not 1 <= minutes <= 720:
+            raise AnkiError("Minutes are 1 to 720.")
+        now = self.now()
+        at = now + dt.timedelta(minutes=minutes)
+        if at.date() != now.date():
+            self.keep(later="")
+            return {"later": None, "why": "That is after midnight, so the next daily nudge comes instead."}
+        return {"later": self.keep(later=at.strftime(MINUTE))["later"]}
 
     def tick(self):
         """Called often. Sends a nudge whose time has come, or takes one back."""
-        if self.problem():
+        if self.problem() or time.monotonic() < self.retry:
             return
         now, s = self.now(), self.state()
         day = str(now.date())
-        come = [t for t in s["times"] if t <= now.strftime("%H:%M") and f"{day} {t}" > s["sent"]]
+        times = [f"{day} {t}" for t in s["times"]]
+        come = [t for t in times if t > s["sent"]] + ([s["later"]] if s["later"] else [])
+        come = [t for t in come if t <= now.strftime(MINUTE)]
         if come:
-            t = come[-1]
-            late = (now - now.replace(hour=int(t[:2]), minute=int(t[3:]), second=0)).total_seconds()
-            # Kept first: a failure must not turn into a nudge every few seconds.
-            self.keep(sent=f"{day} {t}")
+            t = max(come)
+            late = (now - dt.datetime.strptime(t, MINUTE).replace(tzinfo=now.tzinfo)).total_seconds()
             if s["on"] and day >= s["quiet_until"] and late <= LATE:
-                with self.lock:
-                    self.anki.refresh(force=True)
-                    body = self.message(last=t == s["times"][-1])
-                if body:
-                    self.send(body)
-                    self.keep(waiting=day)
-                    self.looked = time.monotonic()
+                try:
+                    with self.lock:
+                        self.anki.refresh(force=True)
+                        body = self.message(last=t == times[-1])
+                    if body:
+                        self.send(body)
+                        self.keep(waiting=day)
+                        self.looked = time.monotonic()
+                except AnkiError:
+                    self.retry = time.monotonic() + RETRY
+                    raise
+            self.keep(sent=max(t, s["sent"]), later="")
         elif s["waiting"] and time.monotonic() - self.looked > LOOK_AGAIN:
             self.looked = time.monotonic()
             if s["waiting"] != day:
-                return self.keep(waiting="")
+                self.keep(waiting="")
+                return
             with self.lock:
                 self.anki.refresh(force=True)
                 left = self.today()
             if not left["due"] and left["done_today"]:
                 self.send({"kind": "done", "title": "", "message": "", "word": "", "answer": ""})
-                self.keep(waiting="")
+                self.keep(waiting="", later="")
 
     def run(self, every=20):
         while True:

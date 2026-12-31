@@ -8,8 +8,11 @@ import deck as D
 import uvicorn
 from coach import Coach
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
 
 from anki import Anki, AnkiError
 
@@ -112,6 +115,35 @@ def set_nudges(times: list[str] | None = None, on: bool | None = None, quiet_day
 def nudge_now() -> dict:
     """Send a nudge to the person's phone now, if anything is waiting. For trying it out."""
     return answer(lambda _: coach.nudge_now())
+
+
+# For the Home Assistant integration: the same tools as plain JSON, behind the same token.
+@mcp.custom_route("/api/tool/{name}", ["POST"])
+async def tool_as_json(request: Request):
+    try:
+        arguments = await request.json()
+        result = await mcp.call_tool(request.path_params["name"], arguments)
+    except (ToolError, ValueError, TypeError):
+        return JSONResponse({"error": "There is no such tool, or not with these values."}, 400)
+    return Response(result.content[0].text, media_type="application/json")
+
+
+@mcp.custom_route("/api/connect", ["POST"])
+async def connect(request: Request):
+    try:
+        body = await request.json()
+        return JSONResponse(coach.connect(body["webhook_url"], body["time_zone"]))
+    except (AnkiError, KeyError, ValueError, TypeError):
+        return JSONResponse({"error": "webhook_url and time_zone are needed."}, 400)
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True))
+def nudge_later(minutes: int) -> dict:
+    """Nudge the person once more, this many minutes from now, if cards are still waiting."""
+    try:
+        return coach.nudge_later(minutes)
+    except AnkiError as exc:
+        return {"error": str(exc)}
 
 
 class Gate:

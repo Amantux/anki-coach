@@ -113,3 +113,17 @@ def test_the_token_guards_every_request(path, header, status, inner):
     scope = {"type": "http", "path": path, "headers": [(b"authorization", header)]}
     asyncio.run(server.Gate(app, "secret")(scope, None, send))
     assert sent[0]["status"] == status and seen == ([inner] if inner else [])
+
+
+@pytest.mark.parametrize("token,path,body,status", [
+    ("wrong", "tool/nudge_settings", {}, 401), ("wrong", "connect", {}, 401),
+    ("secret", "tool/nudge_settings", {}, 200), ("secret", "tool/nope", {}, 400), ("secret", "tool/find_cards", {}, 400),
+    ("secret", "tool/nudge_settings", [1], 400), ("secret", "connect", {"webhook_url": "http://ha"}, 400)])
+def test_the_addresses_for_home_assistant(tmp_path, monkeypatch, token, path, body, status):
+    from starlette.testclient import TestClient
+    monkeypatch.setattr(server.coach, "path", tmp_path / "coach.json")
+    client = TestClient(server.Gate(server.mcp.streamable_http_app(), "secret"))
+    r = client.post(f"/api/{path}", json=body, headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == status
+    if status == 200:
+        assert r.json()["times"] == ["12:30", "19:30"]
