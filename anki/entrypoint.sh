@@ -9,4 +9,4 @@ x11vnc -storepasswd "$VNC_PASSWORD" /tmp/vncpw >/dev/null 2>&1
 x11vnc -display :1 -rfbauth /tmp/vncpw -localhost -forever -shared -quiet -bg >/dev/null 2>&1
 websockify --web /usr/share/novnc 6080 localhost:5900 >/dev/null 2>&1 &
 python /prepare.py
-exec anki -b /data -p "User 1"
+exec anki -b /data

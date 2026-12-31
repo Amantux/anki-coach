@@ -29,6 +29,8 @@ class Anki:
         except (httpx.HTTPError, ValueError):
             raise AnkiError("Anki does not answer. It may still be starting, or a window in it "
                             "waits for you: open its screen to look.") from None
+        if "auth not configured" in str(answer.get("error")):
+            raise AnkiError("Anki on the server is not signed in to AnkiWeb yet (see the README).")
         if answer.get("error"):
             raise AnkiError(f"Anki could not do “{action}”: {str(answer['error'])[:200]}")
         return answer["result"]

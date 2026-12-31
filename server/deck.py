@@ -4,6 +4,7 @@ import time
 from collections import Counter, defaultdict
 
 import hsk
+
 from anki import AnkiError
 
 MATURE_DAYS = 21
@@ -114,7 +115,7 @@ def missing_words(anki, level=0, limit=20, deck="", version=""):
 def weak(anki, d, version, days=60, limit=20):
     """Words pressed "Again" most, lately first. Only on cards that were already learned:
     "Again" while first learning a word is normal."""
-    seen = [c for w in d.cards_of for c in d.cards_of[w] if c["reps"] and c["queue"] != -1]
+    seen = [c for w in d.cards_of for c in d.cards_of[w] if c["type"] != 0 and c["queue"] != -1]
     since = (time.time() - days * 86400) * 1000
     fails, tries = Counter(), Counter()
     ids = [c["cardId"] for c in seen]

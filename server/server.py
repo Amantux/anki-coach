@@ -3,12 +3,12 @@ import hmac
 import os
 import threading
 
+import deck as D
 import uvicorn
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 
-import deck as D
 from anki import Anki, AnkiError
 
 mcp = MCPServer("hsk-deck", instructions=(
